@@ -653,7 +653,7 @@ $('#btnBorrarTodo').onclick = () => {
   fetch(`${apiBase()}/api/apk`)
     .then((r) => (r.ok ? r.json() : null))
     .then((a) => {
-      if (a?.version) $('#getAppSub').textContent = a.final ? `Versión ${a.version.replace(/^v/, '')} · gratis, sin anuncios` : 'Versión de prueba · gratis';
+      if (a?.version) $('#getAppSub').textContent = a.final ? `Versión ${a.version.replace(/^v/, '')}` + " · gratis" : 'Versión de prueba · gratis';
     })
     .catch(() => {});
   $('#getAppClose').addEventListener('click', (e) => {
