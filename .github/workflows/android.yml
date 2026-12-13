@@ -3,6 +3,7 @@ name: APK Android
 on:
   push:
     branches: [main]
+    tags: ['v*']
     paths-ignore: ['**.md']
   workflow_dispatch:
 
@@ -10,8 +11,11 @@ permissions:
   contents: write
 
 concurrency:
-  group: apk
+  group: apk-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  ES_FINAL: ${{ startsWith(github.ref, 'refs/tags/v') }}
 
 jobs:
   apk:
@@ -50,9 +54,12 @@ jobs:
       - name: Iconos y splash
         run: npx --yes @capacitor/assets@3 generate --android --iconBackgroundColor '#8c081f' --iconBackgroundColorDark '#8c081f' --splashBackgroundColor '#0d1726' --splashBackgroundColorDark '#0d1726'
 
-      - name: Versión (versionCode = nº de build)
+      - name: Versión (versionCode = nº de build; versionName = etiqueta vX.Y.Z en las versiones finales)
         run: |
-          sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          if [ "$ES_FINAL" = "true" ]; then VN="${GITHUB_REF_NAME#v}"; else VN="1.0.${{ github.run_number }}-beta"; fi
+          echo "VERSION_NAME=$VN" >> "$GITHUB_ENV"
+          sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"$VN\"/" android/app/build.gradle
+          sed -i "s/version: 'android-${{ github.run_number }}'/version: '$VN (${{ github.run_number }})'/" public/js/config.js
           grep -E "versionCode|versionName" android/app/build.gradle
 
       - name: Compilar
@@ -65,6 +72,10 @@ jobs:
           npx cap sync android
           cd android
           chmod +x gradlew
+          if [ "$ES_FINAL" = "true" ] && [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Una versión final debe ir firmada: añade los secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS y ANDROID_KEY_PASSWORD."
+            exit 1
+          fi
           if [ -n "$KEYSTORE_B64" ]; then
             # Firmado con la clave de subida: APK instalable + AAB para Google Play
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
@@ -89,15 +100,32 @@ jobs:
             MisDecimos-Navidad-2026.aab
           if-no-files-found: warn
 
-      - name: Publicar en Releases
+      - name: Publicar versión de prueba (apk-latest)
+        if: env.ES_FINAL != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
-          name: APK · Mis Décimos Navidad 2026
+          name: Versión de prueba · Mis Décimos
           body: |
-            APK de Android (versión 1.0.${{ github.run_number }}) generado automáticamente desde `main`. El `.aab` es el que se sube a Google Play.
-            Descárgalo en el móvil y ábrelo; Android pedirá permitir la instalación desde esta fuente.
+            Versión de prueba ${{ env.VERSION_NAME }} generada automáticamente desde `main`. Para el uso normal, descarga la última versión final.
           files: |
             MisDecimos-Navidad-2026.apk
             MisDecimos-Navidad-2026.aab
+          prerelease: true
+          make_latest: false
+
+      - name: Publicar versión final
+        if: env.ES_FINAL == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Mis Décimos ${{ github.ref_name }}
+          body: |
+            Versión final ${{ env.VERSION_NAME }} (versionCode ${{ github.run_number }}), firmada.
+            - `MisDecimos-Navidad-2026.apk`: para instalar directamente en el móvil.
+            - `MisDecimos-Navidad-2026.aab`: para subir a Google Play.
+          files: |
+            MisDecimos-Navidad-2026.apk
+            MisDecimos-Navidad-2026.aab
+          prerelease: false
           make_latest: true
