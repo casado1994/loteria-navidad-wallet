@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Décimos · Lotería de Navidad 2026</title>
+  <meta name="description" content="Guarda tus décimos y participaciones de la Lotería de Navidad 2026 y comprueba los premios con un solo botón.">
+  <meta name="theme-color" content="#0d1726">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/app.css">
+  <script src="js/config.js"></script>
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="top">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <p class="eyebrow">Lotería de Navidad 2026</p>
+          <h1>Mis décimos</h1>
+        </div>
+      </div>
+      <button class="icon-btn" id="btnAjustes" aria-label="Ajustes">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-.98l2.11-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.3 7.3 0 0 0-1.69-.98l-.38-2.65A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42l-.38 2.65c-.61.25-1.17.58-1.69.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46a.49.49 0 0 0 .12.64L4.57 11c-.04.32-.07.65-.07.98s.03.66.07.98l-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.04.24.25.42.49.42h4c.25 0 .45-.18.49-.42l.38-2.65c.61-.25 1.17-.58 1.69-.98l2.49 1c.23.09.49 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.65Z"/></svg>
+      </button>
+    </header>
+
+    <section class="status" id="status" aria-live="polite"></section>
+
+    <section class="summary" id="summary"></section>
+
+    <section class="wallet" id="wallet" aria-label="Décimos y participaciones"></section>
+
+    <button class="add-tile" id="btnAnadir">
+      <span class="plus" aria-hidden="true">+</span>
+      <span>Añadir décimo o participación</span>
+    </button>
+
+    <div class="spacer"></div>
+  </div>
+
+  <div class="dock">
+    <button class="cta" id="btnPremios">
+      <span>VER PREMIOS</span>
+    </button>
+  </div>
+
+  <!-- Hoja: añadir / editar -->
+  <dialog class="sheet" id="sheetTicket" aria-labelledby="ticketTitle">
+    <form method="dialog" id="formTicket" novalidate>
+      <div class="sheet-grip" aria-hidden="true"></div>
+      <h2 id="ticketTitle">Nuevo número</h2>
+
+      <label class="field number-field">
+        <span>Número</span>
+        <input id="fNumero" name="numero" inputmode="numeric" pattern="\d*" maxlength="5" autocomplete="off" placeholder="00000" required>
+      </label>
+
+      <div class="field">
+        <span>Tipo</span>
+        <div class="segmented" role="radiogroup" aria-label="Tipo">
+          <label><input type="radio" name="tipo" value="decimo" checked><span>Décimo</span></label>
+          <label><input type="radio" name="tipo" value="participacion"><span>Participación</span></label>
+        </div>
+      </div>
+
+      <div class="row">
+        <label class="field">
+          <span id="lblCantidad">Nº de décimos</span>
+          <div class="stepper">
+            <button type="button" data-step="-1" aria-label="Menos">−</button>
+            <input id="fCantidad" name="cantidad" inputmode="numeric" value="1">
+            <button type="button" data-step="1" aria-label="Más">+</button>
+          </div>
+        </label>
+        <label class="field">
+          <span>Importe jugado</span>
+          <div class="money">
+            <input id="fImporte" name="importe" inputmode="decimal" value="20">
+            <em>€</em>
+          </div>
+        </label>
+      </div>
+      <p class="hint" id="hintImporte">Cada décimo juega 20 €.</p>
+
+      <label class="field">
+        <span>Etiqueta <small>(opcional)</small></span>
+        <input id="fEtiqueta" name="etiqueta" maxlength="40" placeholder="Ej.: Peña del trabajo, compartido con Ana…">
+      </label>
+
+      <p class="error" id="formError" role="alert"></p>
+
+      <div class="sheet-actions">
+        <button type="button" class="btn ghost danger" id="btnBorrar" hidden>Eliminar</button>
+        <button type="button" class="btn ghost" id="btnCancelar">Cancelar</button>
+        <button type="submit" class="btn primary" id="btnGuardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Hoja: resultados -->
+  <dialog class="sheet full" id="sheetPremios" aria-labelledby="premiosTitle">
+    <div class="sheet-head">
+      <button class="icon-btn" id="btnCerrarPremios" aria-label="Cerrar">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M18.3 5.7a1 1 0 0 0-1.4 0L12 10.6 7.1 5.7a1 1 0 1 0-1.4 1.4l4.9 4.9-4.9 4.9a1 1 0 1 0 1.4 1.4l4.9-4.9 4.9 4.9a1 1 0 0 0 1.4-1.4L13.4 12l4.9-4.9a1 1 0 0 0 0-1.4Z"/></svg>
+      </button>
+      <h2 id="premiosTitle">Tus premios</h2>
+      <button class="icon-btn" id="btnRefrescar" aria-label="Actualizar">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35Z"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body" id="premiosBody"></div>
+  </dialog>
+
+  <!-- Hoja: ajustes -->
+  <dialog class="sheet" id="sheetAjustes" aria-labelledby="ajustesTitle">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <h2 id="ajustesTitle">Ajustes</h2>
+    <div class="settings">
+      <label class="switch-row">
+        <span>
+          <strong>Modo prueba</strong>
+          <small>Comprueba tus números contra los premios mayores del sorteo de 2025.</small>
+        </span>
+        <input type="checkbox" id="chkDemo" role="switch">
+      </label>
+      <button class="row-btn" id="btnExportar">Exportar copia de seguridad</button>
+      <label class="row-btn" for="fileImportar">Importar copia de seguridad<input type="file" id="fileImportar" accept="application/json,.json" hidden></label>
+      <button class="row-btn danger" id="btnBorrarTodo">Borrar todos los números</button>
+      <label class="field server-field">
+        <span>Servidor de resultados <small>(avanzado)</small></span>
+        <input id="fServidor" type="url" inputmode="url" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="about">
+        <p><strong>¿De dónde salen los premios?</strong> De la lista de números premiados que publica Loterías y Apuestas del Estado, con El País como respaldo. Durante el sorteo se actualiza cada 30 segundos.</p>
+        <p><strong>Impuestos.</strong> Los premios tributan al 20 % por lo que supere 40.000 € por décimo (proporcional en participaciones). Te mostramos bruto y neto.</p>
+        <p class="muted">Esta app es independiente y no está vinculada a SELAE. El único documento válido para cobrar es la lista oficial.</p>
+        <p class="muted" id="versionInfo"></p>
+      </div>
+    </div>
+    <div class="sheet-actions"><button class="btn primary" id="btnCerrarAjustes">Listo</button></div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
