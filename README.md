@@ -65,7 +65,11 @@ npm start         # http://localhost:8080
 2. *Actions → APK Android → Run workflow* (también se ejecuta en cada push a `main`).
 3. Descarga `MisDecimos-Navidad-2026.apk` desde *Releases → apk-latest*.
 
-El APK es de tipo *debug* (firmado con la clave de depuración): se instala directamente en el móvil, no está pensado para Google Play. La URL del servidor también se puede cambiar dentro de la app en *Ajustes → Servidor de resultados*.
+### Google Play
+
+Con los *secrets* `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD` el workflow firma la app con la clave de subida y publica también `MisDecimos-Navidad-2026.aab`, que es el archivo para Play Console. El `versionCode` es el número de build. La ficha (textos, capturas, gráfico y respuestas de los formularios) está en `store/`.
+
+Sin esos secrets, el APK es de tipo *debug* (firmado con la clave de depuración): se instala directamente en el móvil, no está pensado para Google Play. La URL del servidor también se puede cambiar dentro de la app en *Ajustes → Servidor de resultados*.
 
 ---
 

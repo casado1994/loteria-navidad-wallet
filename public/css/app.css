@@ -342,3 +342,4 @@ dialog.sheet.full { max-height: 100vh; height: 100vh; border-radius: 0; padding:
 }
 .server-field { margin: 6px 0 0; }
 .server-field input { font-size: 14px; }
+.about a { color: var(--gold); }

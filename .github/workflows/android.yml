@@ -50,18 +50,44 @@ jobs:
       - name: Iconos y splash
         run: npx --yes @capacitor/assets@3 generate --android --iconBackgroundColor '#8c081f' --iconBackgroundColorDark '#8c081f' --splashBackgroundColor '#0d1726' --splashBackgroundColorDark '#0d1726'
 
-      - name: Compilar APK
+      - name: Versión (versionCode = nº de build)
+        run: |
+          sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+
+      - name: Compilar
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           npx cap sync android
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../MisDecimos-Navidad-2026.apk
+          if [ -n "$KEYSTORE_B64" ]; then
+            # Firmado con la clave de subida: APK instalable + AAB para Google Play
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            ./gradlew assembleRelease bundleRelease --no-daemon \
+              -Pandroid.injected.signing.store.file="$RUNNER_TEMP/upload.jks" \
+              -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+            rm -f "$RUNNER_TEMP/upload.jks"
+            cp app/build/outputs/apk/release/app-release.apk ../MisDecimos-Navidad-2026.apk
+            cp app/build/outputs/bundle/release/app-release.aab ../MisDecimos-Navidad-2026.aab
+          else
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../MisDecimos-Navidad-2026.apk
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MisDecimos-Navidad-2026-apk
-          path: MisDecimos-Navidad-2026.apk
+          name: MisDecimos-Navidad-2026
+          path: |
+            MisDecimos-Navidad-2026.apk
+            MisDecimos-Navidad-2026.aab
+          if-no-files-found: warn
 
       - name: Publicar en Releases
         uses: softprops/action-gh-release@v2
@@ -69,7 +95,9 @@ jobs:
           tag_name: apk-latest
           name: APK · Mis Décimos Navidad 2026
           body: |
-            APK de Android generado automáticamente desde `main` (build ${{ github.run_number }}).
+            APK de Android (versión 1.0.${{ github.run_number }}) generado automáticamente desde `main`. El `.aab` es el que se sube a Google Play.
             Descárgalo en el móvil y ábrelo; Android pedirá permitir la instalación desde esta fuente.
-          files: MisDecimos-Navidad-2026.apk
+          files: |
+            MisDecimos-Navidad-2026.apk
+            MisDecimos-Navidad-2026.aab
           make_latest: true
