@@ -32,6 +32,14 @@
 
     <section class="summary" id="summary"></section>
 
+    <a class="get-app" id="getApp" href="descargar" hidden>
+      <span class="get-app-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M17.6 9.48 19.44 6.3a.38.38 0 0 0-.66-.38l-1.87 3.23a11.4 11.4 0 0 0-9.82 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52ZM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5Z"/></svg>
+      </span>
+      <span class="get-app-text"><strong>Descargar para Android</strong><small id="getAppSub">Gratis · sin anuncios</small></span>
+      <span class="get-app-close" id="getAppClose" role="button" aria-label="Ocultar">×</span>
+    </a>
+
     <section class="wallet" id="wallet" aria-label="Décimos y participaciones"></section>
 
     <button class="add-tile" id="btnAnadir">
@@ -127,6 +135,7 @@
         </span>
         <input type="checkbox" id="chkDemo" role="switch">
       </label>
+      <a class="row-btn" id="btnDescargarApk" href="descargar" hidden>Descargar la app para Android</a>
       <button class="row-btn" id="btnExportar">Exportar copia de seguridad</button>
       <label class="row-btn" for="fileImportar">Importar copia de seguridad<input type="file" id="fileImportar" accept="application/json,.json" hidden></label>
       <button class="row-btn danger" id="btnBorrarTodo">Borrar todos los números</button>

@@ -642,6 +642,30 @@ $('#btnBorrarTodo').onclick = () => {
   dlgAjustes.close();
 };
 
+// ---------- Botón "Descargar para Android" (solo en la web) ----------
+(function botonApk() {
+  if (esNativo()) return;
+  const enAjustes = $('#btnDescargarApk');
+  enAjustes.hidden = false;
+  if (settings.ocultarApk) return;
+  const card = $('#getApp');
+  card.hidden = false;
+  fetch(`${apiBase()}/api/apk`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((a) => {
+      if (a?.version) $('#getAppSub').textContent = a.final ? `Versión ${a.version.replace(/^v/, '')} · gratis, sin anuncios` : 'Versión de prueba · gratis';
+    })
+    .catch(() => {});
+  $('#getAppClose').addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    settings.ocultarApk = true;
+    save(K_SETTINGS, settings);
+    card.hidden = true;
+    toast('Lo tienes también en Ajustes');
+  });
+})();
+
 render();
 setInterval(renderStatus, 60000);
 

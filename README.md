@@ -61,6 +61,8 @@ npm start         # http://localhost:8080
 
 ## APK
 
+**Descarga directa:** https://p01--loteria-navidad-wallet--bxwqmgr26l5m.code.run/descargar redirige al APK de la última versión final de GitHub Releases (o a la versión de prueba `apk-latest` si aún no hay ninguna final). La web muestra un botón «Descargar para Android».
+
 1. En GitHub: *Settings → Secrets and variables → Actions → Variables* → crea `API_BASE_URL` con la URL de Northflank (sin barra final).
 2. *Actions → APK Android → Run workflow* (también se ejecuta en cada push a `main`).
 3. Descarga `MisDecimos-Navidad-2026.apk` desde *Releases → apk-latest*.

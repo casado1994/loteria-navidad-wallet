@@ -90,11 +90,42 @@ async function serveStatic(req, res, pathname) {
   }
 }
 
+// ---------- Descarga del APK (GitHub Releases) ----------
+const REPO = process.env.GITHUB_REPO || 'casado1994/loteria-navidad-wallet';
+const APK_RESPALDO = `https://github.com/${REPO}/releases/download/apk-latest/MisDecimos-Navidad-2026.apk`;
+let cacheApk = { url: null, version: null, final: false, t: 0 };
+
+async function ultimaApk() {
+  if (cacheApk.url && Date.now() - cacheApk.t < 10 * 60000) return cacheApk;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=20`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'mis-decimos' },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const rels = (await r.json()).filter((x) => !x.draft);
+    const conApk = (x) => (x.assets || []).find((a) => a.name.endsWith('.apk'));
+    const elegida = rels.find((x) => !x.prerelease && conApk(x)) || rels.find(conApk);
+    if (elegida) {
+      cacheApk = { url: conApk(elegida).browser_download_url, version: elegida.tag_name, final: !elegida.prerelease, t: Date.now() };
+      return cacheApk;
+    }
+  } catch (e) {
+    console.error('GitHub releases:', e.message);
+  }
+  return { url: APK_RESPALDO, version: 'apk-latest', final: false, t: 0 };
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const { pathname, searchParams } = url;
   const demo = searchParams.get('demo') === '1';
   try {
+    if (pathname === '/descargar' || pathname === '/descargar/android') {
+      const a = await ultimaApk();
+      res.writeHead(302, { Location: a.url, 'Cache-Control': 'no-store' });
+      return res.end();
+    }
     if (pathname.startsWith('/api/')) {
       cors(res);
       if (req.method === 'OPTIONS') {
@@ -104,6 +135,10 @@ const server = http.createServer(async (req, res) => {
       if (pathname === '/api/diag') {
         await asegurarFresco(true);
         return sendJson(req, res, 200, { ...resumen(false), diagnostico: await diagnostico() });
+      }
+      if (pathname === '/api/apk') {
+        const a = await ultimaApk();
+        return sendJson(req, res, 200, { url: a.url, version: a.version, final: a.final, descargar: '/descargar' });
       }
       if (pathname === '/api/salud') return sendJson(req, res, 200, { ok: true, hora: new Date().toISOString() });
 

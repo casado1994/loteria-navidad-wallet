@@ -343,3 +343,20 @@ dialog.sheet.full { max-height: 100vh; height: 100vh; border-radius: 0; padding:
 .server-field { margin: 6px 0 0; }
 .server-field input { font-size: 14px; }
 .about a { color: var(--gold); }
+
+/* ---------- Descargar para Android ---------- */
+.get-app {
+  margin-top: 14px; display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+  border-radius: var(--radius); text-decoration: none; color: var(--ink);
+  background: linear-gradient(135deg, rgba(68,192,143,.14), var(--bg-2) 70%);
+  border: 1px solid rgba(68,192,143,.35);
+}
+.get-app[hidden] { display: none; }
+.get-app-icon { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; background: rgba(68,192,143,.18); color: #7fe0b6; }
+.get-app-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.get-app-text strong { font-size: 15px; }
+.get-app-text small { font-size: 12.5px; color: var(--muted); }
+.get-app-close { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); font-size: 20px; }
+.get-app:active { transform: scale(.995); }
+a.row-btn { color: var(--ink); text-decoration: none; }
+a.row-btn[hidden] { display: none; }
