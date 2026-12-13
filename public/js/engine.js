@@ -121,3 +121,61 @@ export function mayoresCompletos(r) {
   const x = normalizarResultados(r);
   return !!(x.primero && x.segundo && x.tercero && x.cuartos.length >= 2 && x.quintos.length >= 8);
 }
+
+// ---------- Formato de los servicios JSON de SELAE (compartido servidor / app) ----------
+const decimoDe = (o) => (o && (o.decimo ?? o.numero ?? o.resultado)) || null;
+
+export function parseBuscador(json) {
+  const lista0 = Array.isArray(json) ? json : [json];
+  const d = lista0.find((x) => /NAVIDAD/i.test(x?.nombre || '')) || lista0[0];
+  if (!d || typeof d !== 'object') return null;
+  const lista = (x) => (Array.isArray(x) ? x.map(decimoDe).filter(Boolean) : []);
+  return {
+    sorteo: {
+      id: d.id_sorteo,
+      fecha: d.fecha_sorteo,
+      nombre: d.nombre,
+      estadoSelae: d.estado,
+      urlListadoOficial: d.urlListadoOficial ? 'https://www.loteriasyapuestas.es' + encodeURI(d.urlListadoOficial) : null,
+    },
+    resultados: normalizarResultados({
+      primero: decimoDe(d.primerPremio),
+      segundo: decimoDe(d.segundoPremio),
+      tercero: decimoDe(Array.isArray(d.tercerosPremios) ? d.tercerosPremios[0] : d.tercerPremio),
+      cuartos: lista(d.cuartosPremios),
+      quintos: lista(d.quintosPremios),
+      pedrea: lista(d.extraccionesDeCincoCifras),
+    }),
+  };
+}
+
+/** premioDecimoWeb → Map(numero → € por décimo de 20 €) */
+export function parseCompruebe(json) {
+  if (!json || typeof json !== 'object' || !Array.isArray(json.compruebe)) return null;
+  const importeDecimoCent = Number(json.importePorDefecto) || PRECIO_DECIMO * 100;
+  const mapa = new Map();
+  for (const e of json.compruebe) {
+    const n = pad(e.decimo);
+    const p = Number(e.prize);
+    if (!n || !Number.isFinite(p)) continue;
+    const euros = (p / importeDecimoCent) * PRECIO_DECIMO;
+    if (!mapa.has(n) || mapa.get(n) < euros) mapa.set(n, euros);
+  }
+  return { mapa, total: mapa.size, drawId: json.drawIdSorteo };
+}
+
+/** Combina la lista oficial (si la hay) con el desglose calculado. */
+export function comprobarNumero(numero, resultados, mapa) {
+  const n = pad(numero);
+  const calc = calcularDecimo(n, resultados);
+  let premio = calc.total;
+  let items = calc.items;
+  if (mapa && mapa.has(n)) {
+    const oficial = mapa.get(n);
+    const diff = round2(oficial - calc.total);
+    if (diff > 0) items = [...items, { concepto: diff === 100 ? 'Pedrea' : 'Pedrea / otros premios', importe: diff }];
+    if (diff < 0) items = [{ concepto: 'Premio total', importe: oficial }];
+    premio = oficial;
+  }
+  return { numero: n, premioDecimo: premio, items, fuente: mapa ? 'lista SELAE' : 'cálculo con premios mayores' };
+}

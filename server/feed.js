@@ -3,7 +3,17 @@
 //   - buscadorSorteos: datos del sorteo y premios mayores
 //   - premioDecimoWeb: lista completa de números premiados con su premio total por décimo (céntimos)
 // Respaldo: API pública de El País (premios mayores y consulta por número).
-import { calcularDecimo, mayoresCompletos, normalizarResultados, pad, PRECIO_DECIMO } from '../public/js/engine.js';
+import {
+  calcularDecimo,
+  comprobarNumero,
+  mayoresCompletos,
+  normalizarResultados,
+  pad,
+  parseBuscador,
+  parseCompruebe,
+} from '../public/js/engine.js';
+
+export { parseBuscador, parseCompruebe };
 
 const SELAE = 'https://www.loteriasyapuestas.es/servicios';
 const ELPAIS = 'https://api.elpais.com/ws/LoteriaNavidadPremiados';
@@ -45,50 +55,6 @@ async function getText(url, timeoutMs = 20000) {
   }
 }
 
-const decimoDe = (o) => (o && (o.decimo ?? o.numero ?? o.resultado)) || null;
-
-// ---------- SELAE ----------
-export function parseBuscador(json) {
-  const d = Array.isArray(json) ? json[0] : json;
-  if (!d || typeof d !== 'object') return null;
-  const lista = (x) => (Array.isArray(x) ? x.map(decimoDe).filter(Boolean) : []);
-  const resultados = normalizarResultados({
-    primero: decimoDe(d.primerPremio),
-    segundo: decimoDe(d.segundoPremio),
-    tercero: decimoDe(Array.isArray(d.tercerosPremios) ? d.tercerosPremios[0] : d.tercerPremio),
-    cuartos: lista(d.cuartosPremios),
-    quintos: lista(d.quintosPremios),
-    pedrea: lista(d.extraccionesDeCincoCifras),
-  });
-  return {
-    sorteo: {
-      id: d.id_sorteo,
-      fecha: d.fecha_sorteo,
-      nombre: d.nombre,
-      estadoSelae: d.estado,
-      urlListadoOficial: d.urlListadoOficial
-        ? 'https://www.loteriasyapuestas.es' + encodeURI(d.urlListadoOficial)
-        : null,
-    },
-    resultados,
-  };
-}
-
-export function parseCompruebe(json) {
-  if (!json || typeof json !== 'object' || !Array.isArray(json.compruebe)) return null;
-  const importeDecimoCent = Number(json.importePorDefecto) || PRECIO_DECIMO * 100;
-  const mapa = new Map();
-  for (const e of json.compruebe) {
-    const n = pad(e.decimo);
-    const p = Number(e.prize);
-    if (!n || !Number.isFinite(p)) continue;
-    // premio por décimo de 20 € en euros
-    const euros = (p / importeDecimoCent) * PRECIO_DECIMO;
-    mapa.set(n, (mapa.get(n) || 0) < euros ? euros : mapa.get(n));
-  }
-  return { mapa, total: mapa.size, drawId: json.drawIdSorteo };
-}
-
 async function selaeBuscador() {
   const urls = [
     `${SELAE}/buscadorSorteos?game_id=LNAC&celebrados=true&fechaInicioInclusiva=${SORTEO_FECHA}&fechaFinInclusiva=${SORTEO_FECHA}`,
@@ -99,7 +65,7 @@ async function selaeBuscador() {
     try {
       const j = JSON.parse(await getText(u));
       const arr = (Array.isArray(j) ? j : [j]).filter((x) => /NAVIDAD/i.test(x?.nombre || ''));
-      if (arr.length) return parseBuscador(arr[0]);
+      if (arr.length) return parseBuscador(arr);
     } catch (e) {
       lastErr = e;
     }
@@ -282,20 +248,15 @@ export async function comprobar(numeros, demo = false) {
   const out = [];
   const unicos = [...new Set(numeros.map(pad).filter(Boolean))].slice(0, 500);
   for (const n of unicos) {
+    if (lista) {
+      out.push(comprobarNumero(n, res, lista.mapa));
+      continue;
+    }
     const calc = calcularDecimo(n, res);
     let premio = calc.total;
     let items = calc.items;
     let fuente = demo ? 'demo' : 'cálculo con premios mayores';
-    if (lista) {
-      const oficial = lista.mapa.get(n);
-      fuente = 'lista SELAE';
-      if (oficial != null) {
-        const diff = Math.round((oficial - calc.total) * 100) / 100;
-        if (diff > 0) items = [...items, { concepto: diff === 100 ? 'Pedrea' : 'Pedrea / otros premios', importe: diff }];
-        if (diff < 0) items = [{ concepto: 'Premio total', importe: oficial }];
-        premio = oficial;
-      }
-    } else if (!demo && !DISABLE_ELPAIS && estadoSorteo() !== 'pendiente') {
+    if (!demo && !DISABLE_ELPAIS && estadoSorteo() !== 'pendiente') {
       try {
         const ep = await elPaisNumero(n);
         if (ep > calc.total) {

@@ -1,6 +1,10 @@
 import {
   calcularDecimo,
   calcularNeto,
+  comprobarNumero,
+  mayoresCompletos,
+  parseBuscador,
+  parseCompruebe,
   premioPorImporte,
   pad,
   PRECIO_DECIMO,
@@ -208,9 +212,79 @@ function guardarTicket(ev) {
 // ---------- Premios ----------
 const dlgPremios = $('#sheetPremios');
 
+// En el APK las peticiones salen por HTTP nativo (CapacitorHttp): el móvil puede consultar
+// directamente a SELAE, que bloquea a los servidores en la nube y no permite CORS en la web.
+const esNativo = () => !!window.Capacitor?.isNativePlatform?.();
+const SELAE = 'https://www.loteriasyapuestas.es/servicios';
+let cacheLista = null; // { id, lista, t }
+
+async function fetchT(url, ms = 30000) {
+  const ctrl = new AbortController();
+  const to = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal, headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.text();
+  } finally {
+    clearTimeout(to);
+  }
+}
+
+async function directoSelae(numeros) {
+  let info = null;
+  for (const c of ['true', 'false']) {
+    try {
+      const j = JSON.parse(await fetchT(`${SELAE}/buscadorSorteos?game_id=LNAC&celebrados=${c}&fechaInicioInclusiva=20261222&fechaFinInclusiva=20261222`, 15000));
+      info = parseBuscador(j);
+      if (info?.sorteo?.id) break;
+    } catch {
+      /* probar la otra variante */
+    }
+  }
+  if (!info?.sorteo?.id) throw new Error('SELAE no disponible');
+  const empezado = Date.now() >= SORTEO_INICIO.getTime() - 35 * 60000;
+  let lista = null;
+  if (empezado) {
+    if (cacheLista && cacheLista.id === info.sorteo.id && Date.now() - cacheLista.t < 45000) lista = cacheLista.lista;
+    else {
+      try {
+        const j = JSON.parse(await fetchT(`${SELAE}/premioDecimoWeb?idsorteo=${info.sorteo.id}`, 60000));
+        lista = typeof j === 'string' ? null : parseCompruebe(j);
+        if (lista && !lista.total) lista = null;
+        if (lista) cacheLista = { id: info.sorteo.id, lista, t: Date.now() };
+      } catch {
+        lista = null;
+      }
+    }
+  }
+  const r = info.resultados;
+  const estado = !empezado && !r.primero ? 'pendiente' : mayoresCompletos(r) && lista ? 'terminado' : 'en_curso';
+  if (estado !== 'pendiente' && !r.primero && !lista) throw new Error('Sin datos en SELAE todavía');
+  return {
+    demo: false,
+    sorteo: info.sorteo,
+    estado,
+    resultados: r,
+    listaCompleta: !!lista,
+    fuente: 'Loterías y Apuestas del Estado (consulta directa desde el móvil)',
+    actualizado: new Date().toISOString(),
+    comprobados: numeros.map((n) => comprobarNumero(n, r, lista?.mapa || null)),
+  };
+}
+
 async function pedirPremios(force = false) {
   const numeros = [...new Set(tickets.map((t) => t.numero))];
   const demo = !!settings.demo;
+  if (!demo && esNativo()) {
+    try {
+      const data = await directoSelae(numeros);
+      ultimo = { data, t: Date.now() };
+      save(K_CACHE, ultimo);
+      return { data, offline: false };
+    } catch {
+      /* si falla, se usa el servidor */
+    }
+  }
   const qs = new URLSearchParams();
   if (demo) qs.set('demo', '1');
   if (force) qs.set('force', '1');
@@ -289,6 +363,7 @@ function pintarPremios({ data, offline, cacheT }) {
   const neto = filas.reduce((s, f) => s + f.neto, 0);
   const retencion = filas.reduce((s, f) => s + f.retencion, 0);
   const balance = neto - jugado;
+  const sinDatos = data.estado !== 'pendiente' && !data.demo && !data.resultados?.primero && !data.listaCompleta;
   const pendiente = data.estado === 'pendiente';
   const enCurso = data.estado === 'en_curso';
   const ganadores = filas.filter((f) => f.bruto > 0).sort((a, b) => b.bruto - a.bruto);
@@ -296,7 +371,15 @@ function pintarPremios({ data, offline, cacheT }) {
 
   let html = '';
 
-  if (pendiente) {
+  if (sinDatos) {
+    html += `
+      <div class="hero">
+        <div class="label">Esperando resultados</div>
+        <div class="amount small">Todavía no ha llegado ningún número premiado</div>
+        <div class="sub">Tienes ${filas.length} ${filas.length === 1 ? 'apunte' : 'apuntes'} con ${eur0(jugado)} jugados.</div>
+      </div>
+      <div class="notice live">Las fuentes de resultados aún no responden. Vuelve a intentarlo en unos minutos${esNativo() ? '' : ' o usa la app de Android, que consulta directamente a Loterías y Apuestas del Estado'}.</div>`;
+  } else if (pendiente) {
     const ms = Math.max(0, SORTEO_INICIO - new Date());
     const d = Math.floor(ms / 86400000), h = Math.floor((ms % 86400000) / 3600000), m = Math.floor((ms % 3600000) / 60000), s = Math.floor((ms % 60000) / 1000);
     html += `
