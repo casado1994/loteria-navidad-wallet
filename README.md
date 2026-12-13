@@ -17,6 +17,12 @@ Cartera (wallet) para apuntar tus décimos y participaciones del Sorteo Extraord
 
 ## Feed de premios
 
+**Importante:** SELAE responde HTTP 403 a las peticiones desde centros de datos (Northflank incluido). Por eso:
+
+- **APK**: el móvil consulta directamente a SELAE (HTTP nativo de Capacitor, sin CORS) y calcula los premios en el propio dispositivo. Si falla, usa el servidor.
+- **Web**: el servidor usa SELAE si responde y, si no, El País (premios mayores + consulta por número). La API de El País suele activarse solo en los días del sorteo.
+- `GET /api/diag` muestra qué fuentes responden desde el servidor.
+
 El servidor (`server/feed.js`) combina:
 
 1. **SELAE** (`loteriasyapuestas.es/servicios`):
