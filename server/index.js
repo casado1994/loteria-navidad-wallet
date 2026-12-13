@@ -3,7 +3,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
-import { asegurarFresco, comprobar, resumen } from './feed.js';
+import { asegurarFresco, comprobar, diagnostico, resumen } from './feed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(__dirname, '..', 'public');
@@ -100,6 +100,10 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'OPTIONS') {
         res.writeHead(204);
         return res.end();
+      }
+      if (pathname === '/api/diag') {
+        await asegurarFresco(true);
+        return sendJson(req, res, 200, { ...resumen(false), errores: diagnostico() });
       }
       if (pathname === '/api/salud') return sendJson(req, res, 200, { ok: true, hora: new Date().toISOString() });
 

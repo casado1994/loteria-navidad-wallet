@@ -312,4 +312,5 @@ export async function comprobar(numeros, demo = false) {
   return out;
 }
 
+export const diagnostico = () => state.errores;
 export const _state = state; // para tests
