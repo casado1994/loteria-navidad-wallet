@@ -103,7 +103,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (pathname === '/api/diag') {
         await asegurarFresco(true);
-        return sendJson(req, res, 200, { ...resumen(false), errores: diagnostico() });
+        return sendJson(req, res, 200, { ...resumen(false), diagnostico: await diagnostico() });
       }
       if (pathname === '/api/salud') return sendJson(req, res, 200, { ok: true, hora: new Date().toISOString() });
 

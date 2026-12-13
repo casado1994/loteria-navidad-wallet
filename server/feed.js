@@ -312,5 +312,21 @@ export async function comprobar(numeros, demo = false) {
   return out;
 }
 
-export const diagnostico = () => state.errores;
+export async function diagnostico() {
+  const pruebas = {};
+  const probar = async (k, u) => {
+    try {
+      const t = await getText(u, 10000);
+      pruebas[k] = 'OK ' + t.slice(0, 160);
+    } catch (e) {
+      pruebas[k] = 'ERROR ' + e.message;
+    }
+  };
+  await Promise.all([
+    probar('elpais_resumen', `${ELPAIS}?s=1`),
+    probar('elpais_numero', `${ELPAIS}?n=12345`),
+    probar('selae_proximos', `${SELAE}/proximosv3?game_id=LNAC&num=1`),
+  ]);
+  return { errores: state.errores, pruebas };
+}
 export const _state = state; // para tests
